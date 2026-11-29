@@ -27,7 +27,7 @@ alexa.init({
     proxyOnly: false,
     bluetooth: false,
     useWsMqtt: false,
-    alexaServiceHost: 'alexa.amazon.de',
+    alexaServiceHost: 'layla.amazon.de',
     amazonPage: 'amazon.de',
     logger: false,
     cookieRefreshInterval: 0,
@@ -59,6 +59,19 @@ alexa.init({
         echoDevice = deviceList.find(d =>
             d.capabilities && d.capabilities.includes('VOLUME_SETTING')
         ) || deviceList[0];
+    }
+
+    // Optional: Gerät per 3. Argument oder Umgebungsvariable wählen
+    const wanted = process.argv[4] || process.env.ALEXA_DEVICE;
+    if (wanted) {
+        const match = deviceList.find(d =>
+            (d.accountName || '').toLowerCase() === wanted.toLowerCase());
+        if (!match) {
+            console.error(`Gerät "${wanted}" nicht gefunden. Verfügbar: ` +
+                deviceList.map(d => d.accountName).join(', '));
+            process.exit(1);
+        }
+        echoDevice = match;
     }
 
     switch (command) {
