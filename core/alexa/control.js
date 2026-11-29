@@ -27,8 +27,8 @@ alexa.init({
     proxyOnly: false,
     bluetooth: false,
     useWsMqtt: false,
-    alexaServiceHost: 'alexa.amazon.in',
-    amazonPage: 'amazon.in',
+    alexaServiceHost: 'alexa.amazon.de',
+    amazonPage: 'amazon.de',
     logger: false,
     cookieRefreshInterval: 0,
 }, function (err) {

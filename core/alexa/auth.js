@@ -42,7 +42,7 @@ const initOptions = {
     proxyPort: PROXY_PORT,
     proxyListenBind: '0.0.0.0',
     proxyLogLevel: 'info',
-    amazonPageProxyLanguage: 'en_US',
+    amazonPageProxyLanguage: 'de_DE',
     bluetooth: false,
     useWsMqtt: false,
     alexaServiceHost: ALEXA_SERVICE_HOST,

@@ -11,13 +11,17 @@ const MUSIC_STATE_FILE = path.join(ROOT_DIR, '.music_playing');
 
 let lastTimestamp = Date.now();
 
-// Don't clear queue on start — preserve history for debugging
+alexa.on('cookie', (cookie, csrf, macDms) => {
+    const data = { cookie: alexa.cookieData || cookie, csrf, macDms };
+    fs.writeFileSync(COOKIE_FILE, JSON.stringify(data, null, 2));
+});
 
+// Don't clear queue on start — preserve history for debugging
 alexa.init({
     cookie: saved.cookie, macDms: saved.macDms, formerRegistrationData: saved.cookie,
     proxyOnly: false, bluetooth: false, useWsMqtt: false,
-    alexaServiceHost: 'alexa.amazon.in', amazonPage: 'amazon.in',
-    logger: false, cookieRefreshInterval: 0,
+    alexaServiceHost: 'layla.amazon.de', amazonPage: 'amazon.de',
+    logger: false, cookieRefreshInterval: 3 * 24 * 60 * 60 * 1000, // 3 days
 }, function (err) {
     if (err) { console.error('Init error:', err.message); process.exit(1); }
     console.log('Poller running. Writing to', QUEUE_FILE);
@@ -33,7 +37,7 @@ alexa.init({
                 // Log all commands
                 const logEntry = {
                     timestamp: r.creationTimestamp,
-                    time: new Date(r.creationTimestamp).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }),
+                    time: new Date(r.creationTimestamp).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' }),
                     user,
                     alexaResponse: r.alexaResponse || '',
                 };
@@ -43,17 +47,23 @@ alexa.init({
                 const respLower = resp.toLowerCase();
                 const userLower = user.toLowerCase();
                 const failurePatterns = [
-                    "sorry", "i'm not sure", "i'm not quite sure",
-                    "i don't know", "i don't understand", "i don't have",
-                    "hmm", "i couldn't", "i can't", "i wasn't able",
-                    "i'm having trouble", "i didn't find",
-                    "that's not supported", "not supported yet",
-                    "to control a video device", "you need to connect",
-                    "i can not", "i cannot", "i'm unable",
-                    "go to the alexa app", "manage your video skills",
-                    "enabled video skills", "what are you looking for",
-                    "i'm not sure what went wrong"
+                    "tut mir leid", "entschuldigung", "leider", "weiß ich nicht",
+                    "ich bin mir nicht sicher", "ich verstehe nicht", "nicht verstanden",
+                    "kann ich nicht", "ich konnte", "ich habe keine",
+                    "wird nicht unterstützt", "darauf habe ich keine antwort",
                 ];
+                // const failurePatterns = [
+                //     "sorry", "i'm not sure", "i'm not quite sure",
+                //     "i don't know", "i don't understand", "i don't have",
+                //     "hmm", "i couldn't", "i can't", "i wasn't able",
+                //     "i'm having trouble", "i didn't find",
+                //     "that's not supported", "not supported yet",
+                //     "to control a video device", "you need to connect",
+                //     "i can not", "i cannot", "i'm unable",
+                //     "go to the alexa app", "manage your video skills",
+                //     "enabled video skills", "what are you looking for",
+                //     "i'm not sure what went wrong"
+                // ];
                 // Alexa tried a music service and failed — don't retry, it won't help
                 const alexaTriedPatterns = [
                     "i can't find the song", "i can't find songs by",
@@ -72,7 +82,7 @@ alexa.init({
                     fs.writeFileSync(MUSIC_STATE_FILE, Date.now().toString());
                 }
                 if (userLower && (userLower === 'stop' || userLower === 'pause' || musicStopPatterns.some(p => respLower.includes(p)))) {
-                    try { fs.unlinkSync(MUSIC_STATE_FILE); } catch {}
+                    try { fs.unlinkSync(MUSIC_STATE_FILE); } catch { }
                 }
 
                 if (alexaTried || (resp && !isFailure)) {
@@ -84,7 +94,7 @@ alexa.init({
                 if (!user || user.replace(/[\s,.\-!?]/g, '').length < 2) continue;
                 const entry = {
                     timestamp: r.creationTimestamp,
-                    time: new Date(r.creationTimestamp).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }),
+                    time: new Date(r.creationTimestamp).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' }),
                     command: user,
                     alexaResponse: resp,
                 };

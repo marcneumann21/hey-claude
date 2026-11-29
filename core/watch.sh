@@ -3,7 +3,7 @@
 # Spawns a claude session per command for intelligent processing
 # Auto-includes device docs from devices/*/device.md
 
-ROOT_DIR="$HOME/ai/home_assistant"
+ROOT_DIR="${HEY_CLAUDE_ROOT:-$HOME/ai/home_assistant}"
 FAILED_FILE="$ROOT_DIR/failed_alexa_conversations.jsonl"
 ALL_FILE="$ROOT_DIR/all_alexa_conversations.jsonl"
 LOG_FILE="$ROOT_DIR/watch.log"
@@ -74,7 +74,7 @@ while true; do
       fi
 
       # Acknowledgment via Alexa (always — so user knows it was picked up)
-      cd "$ALEXA_DIR" && node control.js speak '<voice name="Matthew">Let me give it a shot</voice>' >> "$LOG_FILE" 2>&1
+      cd "$ALEXA_DIR" && node control.js speak 'Moment, ich schau mal' >> "$LOG_FILE" 2>&1
 
       # Get recent conversation context (last 5 lines from all conversations)
       RECENT=$(tail -5 "$ALL_FILE" 2>/dev/null | jq -r '.command' 2>/dev/null | tr '\n' ', ')
@@ -144,7 +144,7 @@ Execute this command now. After executing:
         RESPONSE=$(cat "$RESPONSE_FILE")
         rm -f "$RESPONSE_FILE"
       else
-        RESPONSE="Done"
+        RESPONSE="Erledigt"
       fi
       # speak ≤220 chars, announce 221-350, truncate+announce >350
       RESP_LEN=${#RESPONSE}
