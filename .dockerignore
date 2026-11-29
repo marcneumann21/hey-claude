@@ -1,0 +1,7 @@
+.git
+.env
+**/node_modules
+config.json
+**/cookie_data.json
+*.jsonl
+*.log

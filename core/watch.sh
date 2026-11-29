@@ -35,6 +35,8 @@ while true; do
       COMMAND=$(echo "$line" | jq -r '.command' 2>/dev/null)
       TIMESTAMP=$(echo "$line" | jq -r '.timestamp' 2>/dev/null)
       ALEXA_RESP=$(echo "$line" | jq -r '.alexaResponse // ""' 2>/dev/null)
+      SERIAL=$(echo "$line" | jq -r '.serial // ""' 2>/dev/null)
+      export ALEXA_DEVICE="${SERIAL:-$ALEXA_DEVICE}"
       [ -z "$COMMAND" ] || [ "$COMMAND" = "null" ] && continue
 
       # Skip junk commands (transcription artifacts like commas, single chars)
@@ -74,39 +76,30 @@ while true; do
       fi
 
       # Acknowledgment via Alexa (always — so user knows it was picked up)
-      cd "$ALEXA_DIR" && node control.js speak 'Moment, ich schau mal' >> "$LOG_FILE" 2>&1
+      cd "$ALEXA_DIR" && node control.js speak 'Moment, ich frag mal Claude' >> "$LOG_FILE" 2>&1
 
       # Get recent conversation context (last 5 lines from all conversations)
-      RECENT=$(tail -5 "$ALL_FILE" 2>/dev/null | jq -r '.command' 2>/dev/null | tr '\n' ', ')
-
-      # Auto-assemble device docs from devices/*/device.md
-      DEVICE_DOCS=$(cat "$ROOT_DIR"/devices/*/device.md 2>/dev/null)
+      RECENT=$(tail -5 "$ALL_FILE" 2>/dev/null | jq -r '.user // empty' 2>/dev/null | grep -v '^,*$' | tr '\n' ', ')
 
       # Build the prompt for claude
       RESPONSE_FILE="/tmp/alexa_response_$$.txt"
-      PROMPT="You are processing a voice command from Alexa in real-time.
+      PROMPT="Du beantwortest eine Sprachanfrage, mit der Alexa nichts anfangen konnte.
 
-## Available Devices
-$DEVICE_DOCS
+Letzte Befehle (nur als Kontext): $RECENT
 
-## Alexa (voice interface)
-- Speak: cd $ALEXA_DIR && node control.js speak \"text\"
-- Text command: cd $ALEXA_DIR && node control.js textcommand \"query\"
-- Volume: cd $ALEXA_DIR && node control.js volume 0-100
-- Stop: cd $ALEXA_DIR && node control.js stop
+Frage: \"$COMMAND\"
 
-Recent commands for context: $RECENT
-
-New command to execute: \"$COMMAND\"
-Raw JSON: $line
-
-Execute this command now. After executing:
-- Update STATE.md with any device state changes (power, volume, app, etc.)
-- Update CLAUDE.md if you learned something new (user preferences, aliases, device tips) — add it to the appropriate section.
-- Do NOT speak via Alexa yourself. Instead write ONLY the short response text (no SSML, no quotes) to $RESPONSE_FILE"
-
+Beantworte die Frage. Schreib NUR den kurzen Antworttext (kein SSML, keine Anführungszeichen) in $RESPONSE_FILE.
+Ruf control.js nicht auf und steuere keine Geräte. Ändere CLAUDE.md höchstens im Abschnitt Nutzer-Vorlieben."
       # Spawn claude in background, beep while processing
-      cd "$ROOT_DIR" && claude -p "$PROMPT" --model haiku --dangerously-skip-permissions >> "$LOG_FILE" 2>&1 &
+      # Gesprächsgedächtnis: innerhalb von 5 Minuten letzte Session fortsetzen
+      LAST_ANSWER_FILE="$ROOT_DIR/.last_answer"
+      CONTINUE=""
+      if [ -f "$LAST_ANSWER_FILE" ] && [ $(( $(date +%s) - $(cat "$LAST_ANSWER_FILE") )) -lt 300 ]; then
+        CONTINUE="--continue"
+        echo "[$(date)] Setze Gespräch fort" >> "$LOG_FILE"
+      fi
+      cd "$ROOT_DIR" && claude $CONTINUE -p "$PROMPT" --model haiku --dangerously-skip-permissions >> "$LOG_FILE" 2>&1 &      
       CLAUDE_PID=$!
       # Kill Claude if it runs longer than 60s (prevents stuck sessions blocking watcher)
       ( sleep 120; kill "$CLAUDE_PID" 2>/dev/null; echo "[$(date)] TIMEOUT: killed stuck Claude session for: $COMMAND" >> "$LOG_FILE" ) &
@@ -131,7 +124,6 @@ Execute this command now. After executing:
         pkill -P "$BEEP_PID" 2>/dev/null
         kill "$BEEP_PID" 2>/dev/null
         wait "$BEEP_PID" 2>/dev/null
-        cd "$ALEXA_DIR" && node control.js stop > /dev/null 2>&1
       fi
 
       # If music was playing, clear the flag (Claude's action likely interrupted it)
@@ -139,10 +131,10 @@ Execute this command now. After executing:
         rm -f "$MUSIC_STATE_FILE"
       fi
 
-      # Speak response
       if [ -f "$RESPONSE_FILE" ]; then
         RESPONSE=$(cat "$RESPONSE_FILE")
         rm -f "$RESPONSE_FILE"
+        date +%s > "$LAST_ANSWER_FILE"
       else
         RESPONSE="Erledigt"
       fi
@@ -154,7 +146,7 @@ Execute this command now. After executing:
       if [ "$RESP_LEN" -gt 220 ]; then
         cd "$ALEXA_DIR" && node control.js announce "$RESPONSE" >> "$LOG_FILE" 2>&1
       else
-        cd "$ALEXA_DIR" && node control.js speak "<voice name=\"Matthew\">$RESPONSE</voice>" >> "$LOG_FILE" 2>&1
+        cd "$ALEXA_DIR" && node control.js speak "$RESPONSE" >> "$LOG_FILE" 2>&1
       fi
 
       echo "[$(date)] Finished: $COMMAND" >> "$LOG_FILE"

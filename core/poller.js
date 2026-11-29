@@ -31,11 +31,11 @@ alexa.init({
         alexa.getCustomerHistoryRecords({}, (err, res) => {
             if (err) { console.error('Fehler bei Abfrage:', err.message || err); return; }
             const records = Array.isArray(res) ? res : [];
-            console.log(`Abfrage: ${records.length} Einträge, Typ: ${Array.isArray(res) ? 'Array' : typeof res}, ` +
-                `neuester: ${records[0] ? new Date(records[0].creationTimestamp).toLocaleTimeString('de-DE') : '-'}`);
             const newOnes = records.filter(r => r.creationTimestamp > lastTimestamp).reverse();
             for (const r of newOnes) {
                 lastTimestamp = r.creationTimestamp;
+                const serial = r.deviceSerialNumber || (r.recordKey || '').split('#')[3] || '';
+                const deviceName = alexa.find(serial)?.accountName || serial;
                 const user = (r.description?.summary || '').trim();
                 // Log all commands
                 const logEntry = {
@@ -43,6 +43,8 @@ alexa.init({
                     time: new Date(r.creationTimestamp).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' }),
                     user,
                     alexaResponse: r.alexaResponse || '',
+                    device: deviceName,
+                    serial,
                 };
                 fs.appendFileSync(LOG_FILE, JSON.stringify(logEntry) + '\n');
                 // If Alexa gave a real response (not a failure/deflection), skip Claude
@@ -55,7 +57,7 @@ alexa.init({
                     "dabei helfen kann", "nicht helfen",
                     "ich bin mir nicht sicher", "ich verstehe nicht", "nicht verstanden",
                     "kann ich nicht", "ich konnte", "ich habe keine",
-                    "wird nicht unterstützt", "darauf habe ich keine antwort"
+                    "wird nicht unterstützt", "darauf habe ich keine antwort", "nicht einordnen", "das konnte ich nicht"
                 ];
                 // const failurePatterns = [
                 //     "sorry", "i'm not sure", "i'm not quite sure",
@@ -109,6 +111,8 @@ alexa.init({
                     time: new Date(r.creationTimestamp).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin' }),
                     command: user,
                     alexaResponse: resp,
+                    device: deviceName,
+                    serial,
                 };
                 fs.appendFileSync(QUEUE_FILE, JSON.stringify(entry) + '\n');
                 console.log(`[${logEntry.time}] CLAUDE> ${user}`);

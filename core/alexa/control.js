@@ -65,7 +65,8 @@ alexa.init({
     const wanted = process.argv[4] || process.env.ALEXA_DEVICE;
     if (wanted) {
         const match = deviceList.find(d =>
-            (d.accountName || '').toLowerCase() === wanted.toLowerCase());
+            (d.accountName || '').toLowerCase() === wanted.toLowerCase() ||
+            d.serialNumber === wanted);
         if (!match) {
             console.error(`Gerät "${wanted}" nicht gefunden. Verfügbar: ` +
                 deviceList.map(d => d.accountName).join(', '));

@@ -10,3 +10,4 @@ CLAUDE.md
 STATE.md
 architecture*.html
 !architecture.png
+.env
